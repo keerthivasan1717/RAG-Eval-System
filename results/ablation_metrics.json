@@ -1,0 +1,79 @@
+[
+  {
+    "chunk_strategy": "fixed",
+    "retrieval_mode": "hybrid",
+    "rerank": false,
+    "recall_at_5": 1.0,
+    "mrr_at_5": 0.9348484848484849,
+    "ndcg_at_5": 0.9513357421597776,
+    "p95_latency_ms": 26.265758499539505,
+    "faithfulness": null,
+    "correctness": null
+  },
+  {
+    "chunk_strategy": "markdown",
+    "retrieval_mode": "hybrid",
+    "rerank": false,
+    "recall_at_5": 1.0,
+    "mrr_at_5": 0.9166666666666667,
+    "ndcg_at_5": 0.9379150059260124,
+    "p95_latency_ms": 22.0918259001337,
+    "faithfulness": null,
+    "correctness": null
+  },
+  {
+    "chunk_strategy": "parent_child",
+    "retrieval_mode": "hybrid",
+    "rerank": false,
+    "recall_at_5": 1.0,
+    "mrr_at_5": 0.890909090909091,
+    "ndcg_at_5": 0.9184727615273468,
+    "p95_latency_ms": 30.198723100511415,
+    "faithfulness": null,
+    "correctness": null
+  },
+  {
+    "chunk_strategy": "fixed",
+    "retrieval_mode": "bm25",
+    "rerank": false,
+    "recall_at_5": 0.9636363636363636,
+    "mrr_at_5": 0.8848484848484848,
+    "ndcg_at_5": 0.90519233675325,
+    "p95_latency_ms": 1.590494599440717,
+    "faithfulness": null,
+    "correctness": null
+  },
+  {
+    "chunk_strategy": "fixed",
+    "retrieval_mode": "dense",
+    "rerank": false,
+    "recall_at_5": 0.9636363636363636,
+    "mrr_at_5": 0.8924242424242423,
+    "ndcg_at_5": 0.9106422786532852,
+    "p95_latency_ms": 25.801160999253625,
+    "faithfulness": null,
+    "correctness": null
+  },
+  {
+    "chunk_strategy": "fixed",
+    "retrieval_mode": "hybrid",
+    "rerank": false,
+    "recall_at_5": 1.0,
+    "mrr_at_5": 0.9348484848484849,
+    "ndcg_at_5": 0.9513357421597776,
+    "p95_latency_ms": 20.71762780105928,
+    "faithfulness": 1.0,
+    "correctness": 1.0
+  },
+  {
+    "chunk_strategy": "fixed",
+    "retrieval_mode": "hybrid",
+    "rerank": true,
+    "recall_at_5": 1.0,
+    "mrr_at_5": 0.946969696969697,
+    "ndcg_at_5": 0.9604266512506867,
+    "p95_latency_ms": 2202.2537543003637,
+    "faithfulness": 0.9933333333333334,
+    "correctness": 1.0
+  }
+]
