@@ -1,10 +1,15 @@
+
 """Interactive CLI for querying the Hybrid RAG system with citations."""
 
 from __future__ import annotations
 
 import argparse
+import sys
+from pathlib import Path
 
-from src.eval.run_eval import load_eval_set
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from src.generator import generate_rag_answer
 from src.ingest import chunk_documents, load_documents
 from src.retriever import HybridRetriever
@@ -44,3 +49,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

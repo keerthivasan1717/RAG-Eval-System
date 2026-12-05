@@ -16,9 +16,38 @@ load_dotenv()
 
 
 def call_llm(prompt: str, system: str = "", temperature: float = 0.0) -> str:
-    """Call Groq (`openai/gpt-oss-20b`), falling back to Gemini 2.5 Flash if needed."""
+    """Call Groq (`openai/gpt-oss-20b`), NVIDIA NIM (`nemotron-3-ultra`), or Gemini."""
     groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    nvidia_key = os.getenv("NVIDIA_API_KEY", "").strip()
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+
+    if nvidia_key:
+        url = "https://integrate.api.nvidia.com/v1/chat/completions"
+        messages = []
+        if system:
+            messages.append({"role": "system", "content": system})
+        messages.append({"role": "user", "content": prompt})
+        for attempt in range(3):
+            try:
+                with httpx.Client(timeout=30.0) as client:
+                    resp = client.post(
+                        url,
+                        headers={"Authorization": f"Bearer {nvidia_key}"},
+                        json={
+                            "model": "nvidia/nemotron-3-ultra-550b-a55b",
+                            "messages": messages,
+                            "temperature": temperature,
+                            "max_tokens": 1024,
+                            "chat_template_kwargs": {"enable_thinking": False},
+                        },
+                    )
+                    if resp.status_code == 200:
+                        return resp.json()["choices"][0]["message"]["content"].strip()
+                    if resp.status_code == 429:
+                        time.sleep(2.0 * (attempt + 1))
+                        continue
+            except Exception:
+                time.sleep(1.5)
 
     if groq_key:
         url = "https://api.groq.com/openai/v1/chat/completions"
