@@ -2,18 +2,25 @@
 
 from __future__ import annotations
 
+import os
 import re
+import time
 from dataclasses import dataclass
 from typing import Literal, Sequence
 
 import faiss
+import httpx
 import numpy as np
+from dotenv import load_dotenv
 from rank_bm25 import BM25Okapi
 from sentence_transformers import CrossEncoder, SentenceTransformer
 
 from src.ingest import Chunk
 
+load_dotenv()
+
 RetrievalMode = Literal["dense", "bm25", "hybrid"]
+RerankBackend = Literal["local", "nvidia"]
 
 TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
 
@@ -114,6 +121,41 @@ class HybridRetriever:
             if idx >= 0
         ]
 
+    def _rerank_nvidia(self, query: str, candidates: list[tuple[int, float]]) -> list[tuple[int, float]]:
+        api_key = os.getenv("NVIDIA_RERANK_API_KEY") or os.getenv("NVIDIA_API_KEY")
+        if not api_key:
+            raise RuntimeError("NVIDIA_RERANK_API_KEY (or NVIDIA_API_KEY) not set in .env")
+        url = "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-1b/reranking"
+        passages = [{"text": self.chunks[idx].text} for idx, _ in candidates]
+        for attempt in range(4):
+            try:
+                with httpx.Client(timeout=20.0) as client:
+                    resp = client.post(
+                        url,
+                        headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+                        json={
+                            "model": "nvidia/nemotron-3.5-rerank-1b",
+                            "query": {"text": query},
+                            "passages": passages,
+                            "truncate": "END",
+                        },
+                    )
+                    if resp.status_code == 200:
+                        rankings = resp.json()["rankings"]
+                        return [
+                            (candidates[r["index"]][0], float(r["logit"]))
+                            for r in sorted(rankings, key=lambda x: x["logit"], reverse=True)
+                        ]
+                    if resp.status_code == 422:
+                        return candidates  # Fall back to Stage-1 RRF if cloud safety filter rejects a doc chunk
+                    if resp.status_code == 429:
+                        time.sleep(2.0 * (attempt + 1))
+                        continue
+                    resp.raise_for_status()
+            except httpx.HTTPError:
+                time.sleep(1.5)
+        raise RuntimeError("NVIDIA rerank API failed after retries")
+
     def retrieve(
         self,
         query: str,
@@ -121,8 +163,9 @@ class HybridRetriever:
         top_k: int = 5,
         rerank: bool = False,
         candidate_k: int = 20,
+        rerank_backend: RerankBackend = "local",
     ) -> list[RetrievedChunk]:
-        """Retrieve top_k chunks, optionally reranking top `candidate_k` with Cross-Encoder."""
+        """Retrieve top_k chunks, optionally reranking top `candidate_k` with Cross-Encoder or NVIDIA NIM."""
         fetch_k = max(top_k, candidate_k) if rerank else max(top_k * 2, top_k)
 
         if mode == "bm25":
@@ -137,14 +180,17 @@ class HybridRetriever:
             raise ValueError(f"Unknown retrieval mode: {mode}")
 
         if rerank and candidates:
-            reranker = self._ensure_reranker()
-            pairs = [(query, self.chunks[idx].text) for idx, _ in candidates]
-            rerank_scores = reranker.predict(pairs)
-            candidates = sorted(
-                [(idx, float(sc)) for (idx, _), sc in zip(candidates, rerank_scores)],
-                key=lambda x: x[1],
-                reverse=True,
-            )
+            if rerank_backend == "nvidia":
+                candidates = self._rerank_nvidia(query, candidates)
+            else:
+                reranker = self._ensure_reranker()
+                pairs = [(query, self.chunks[idx].text) for idx, _ in candidates]
+                rerank_scores = reranker.predict(pairs)
+                candidates = sorted(
+                    [(idx, float(sc)) for (idx, _), sc in zip(candidates, rerank_scores)],
+                    key=lambda x: x[1],
+                    reverse=True,
+                )
 
         # Deduplicate by context_text (crucial for parent_child so we don't repeat parents)
         results: list[RetrievedChunk] = []
